@@ -1,0 +1,7 @@
+def build = load 'jenkins/buildPipeline.groovy'
+
+build.run(
+    platform: 'linux',
+    javaVersion: '25',
+    runtime: 'wlp'
+)

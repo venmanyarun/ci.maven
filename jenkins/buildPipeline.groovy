@@ -1,432 +1,243 @@
 def run(Map config) {
 
-    pipeline {
+    def cfg = readYaml(
+        file: 'jenkins/ci-config.yaml'
+    )
 
-        agent {
-            label config.platform == 'windows' ? 'windows' : ''
-        }
+    node(config.platform == 'windows' ? 'windows' : '') {
 
-        options {
-            timeout(
-                time: config.platform == 'windows' ? 170 : 130,
-                unit: 'MINUTES'
-            )
-            disableConcurrentBuilds()
-        }
-
-        environment {
-
-            PLATFORM = "${config.platform}"
-            JAVA_VERSION = "${config.javaVersion}"
-            RUNTIME = "${config.runtime}"
-
-            CELL_NAME =
-                "${config.platform.toUpperCase()} | Java ${config.javaVersion} | ${config.runtime}"
-        }
-
-        stages {
-
-            stage('Checkout Project') {
-
-                steps {
-                    checkout scm
-                }
-            }
+        timeout(
+            time: config.platform == 'windows' ? 170 : 130,
+            unit: 'MINUTES'
+        ) {
 
             stage('Initialize') {
 
-                steps {
+                env.PLATFORM = config.platform
+                env.JAVA_VERSION = config.javaVersion
+                env.RUNTIME = config.runtime
 
-                    script {
+                env.RUNTIME_VERSION =
+                    cfg.runtimeVersion
 
-                        def cfg = readYaml(
-                            file: 'jenkins/ci-config.yaml'
-                        )
+                env.CELL_NAME =
+                    "${config.platform.toUpperCase()} | Java ${config.javaVersion} | ${config.runtime}"
 
-                        env.RUNTIME_VERSION = cfg.runtimeVersion
+                echo "Running ${env.CELL_NAME}"
+            }
 
-                        env.CI_COMMON_URL = cfg.ciCommon.url
-                        env.CI_COMMON_BRANCH = cfg.ciCommon.branch
+            stage('Checkout Project') {
 
-                        env.CI_ANT_URL = cfg.ciAnt.url
-                        env.CI_ANT_BRANCH = cfg.ciAnt.branch
-
-                        def supported = [
-                            'linux:8:ol',
-                            'linux:11:wlp',
-                            'linux:25:ol',
-                            'linux:25:wlp',
-                            'windows:8:ol',
-                            'windows:11:wlp',
-                            'windows:25:ol',
-                            'windows:25:wlp'
-                        ]
-
-                        def combo =
-                            "${env.PLATFORM}:${env.JAVA_VERSION}:${env.RUNTIME}"
-
-                        if (!supported.contains(combo)) {
-                            error("Unsupported combination: ${combo}")
-                        }
-
-                        echo """
-====================================================
-Running: ${env.CELL_NAME}
-
-ci.common
-  URL:    ${env.CI_COMMON_URL}
-  Branch: ${env.CI_COMMON_BRANCH}
-
-ci.ant
-  URL:    ${env.CI_ANT_URL}
-  Branch: ${env.CI_ANT_BRANCH}
-
-Runtime Version
-  ${env.RUNTIME_VERSION}
-====================================================
-"""
-                    }
-                }
+                checkout scm
             }
 
             stage('Checkout ci.common') {
 
-                steps {
+                dir('ci.common') {
 
-                    echo "Checking out ci.common from ${env.CI_COMMON_URL} @ ${env.CI_COMMON_BRANCH}"
-
-                    dir('ci.common') {
-                        git(
-                            url: env.CI_COMMON_URL,
-                            branch: env.CI_COMMON_BRANCH
-                        )
-                    }
+                    git(
+                        url: cfg.ciCommon.url,
+                        branch: cfg.ciCommon.branch
+                    )
                 }
             }
 
             stage('Checkout ci.ant') {
 
-                steps {
+                dir('ci.ant') {
 
-                    echo "Checking out ci.ant from ${env.CI_ANT_URL} @ ${env.CI_ANT_BRANCH}"
-
-                    dir('ci.ant') {
-                        git(
-                            url: env.CI_ANT_URL,
-                            branch: env.CI_ANT_BRANCH
-                        )
-                    }
+                    git(
+                        url: cfg.ciAnt.url,
+                        branch: cfg.ciAnt.branch
+                    )
                 }
             }
 
             stage('Configure Toolchains') {
 
-                steps {
+                def prefix =
+                    config.platform == 'windows'
+                        ? 'windows-jdk'
+                        : 'jdk'
 
-                    script {
+                def jdk8 =
+                    tool(type: 'jdk', name: "${prefix}8")
 
-                        def prefix =
-                            env.PLATFORM == 'windows'
-                                ? 'windows-jdk'
-                                : 'jdk'
+                def jdk11 =
+                    tool(type: 'jdk', name: "${prefix}11")
 
-                        def jdk8Home =
-                            tool(type: 'jdk', name: "${prefix}8")
+                def jdk25 =
+                    tool(type: 'jdk', name: "${prefix}25")
 
-                        def jdk11Home =
-                            tool(type: 'jdk', name: "${prefix}11")
+                def jdks = [
+                    '8' : jdk8,
+                    '11': jdk11,
+                    '25': jdk25
+                ]
 
-                        def jdk25Home =
-                            tool(type: 'jdk', name: "${prefix}25")
+                env.JAVA_HOME =
+                    jdks[config.javaVersion]
 
-                        def jdks = [
-                            '8' : jdk8Home,
-                            '11': jdk11Home,
-                            '25': jdk25Home
-                        ]
+                env.JAVA_BIN =
+                    isUnix()
+                        ? "${env.JAVA_HOME}/bin"
+                        : "${env.JAVA_HOME}\\bin"
 
-                        env.JAVA_HOME = jdks[env.JAVA_VERSION]
-
-                        env.JAVA_BIN = isUnix()
-                            ? "${env.JAVA_HOME}/bin"
-                            : "${env.JAVA_HOME}\\bin"
-
-                        def toolchainsXml = """<?xml version="1.0" encoding="UTF-8"?>
+                writeFile(
+                    file: 'toolchains.xml',
+                    text: """<?xml version="1.0" encoding="UTF-8"?>
 <toolchains>
 
   <toolchain>
     <type>jdk</type>
-    <provides>
-      <version>8</version>
-    </provides>
+    <provides><version>8</version></provides>
     <configuration>
-      <jdkHome>${jdk8Home}</jdkHome>
+      <jdkHome>${jdk8}</jdkHome>
     </configuration>
   </toolchain>
 
   <toolchain>
     <type>jdk</type>
-    <provides>
-      <version>11</version>
-    </provides>
+    <provides><version>11</version></provides>
     <configuration>
-      <jdkHome>${jdk11Home}</jdkHome>
+      <jdkHome>${jdk11}</jdkHome>
     </configuration>
   </toolchain>
 
   <toolchain>
     <type>jdk</type>
-    <provides>
-      <version>25</version>
-    </provides>
+    <provides><version>25</version></provides>
     <configuration>
-      <jdkHome>${jdk25Home}</jdkHome>
+      <jdkHome>${jdk25}</jdkHome>
     </configuration>
   </toolchain>
 
 </toolchains>
 """
+                )
 
-                        writeFile(
-                            file: 'toolchains.xml',
-                            text: toolchainsXml
+                if (isUnix()) {
+
+                    sh '''
+                        mkdir -p $HOME/.m2
+                        cp toolchains.xml $HOME/.m2/toolchains.xml
+                    '''
+
+                } else {
+
+                    bat '''
+                        if not exist "%USERPROFILE%\\.m2" (
+                            mkdir "%USERPROFILE%\\.m2"
                         )
 
-                        if (isUnix()) {
-
-                            sh(
-                                label: "${env.CELL_NAME} | Configure Toolchains",
-                                script: '''
-                                    mkdir -p $HOME/.m2
-                                    cp toolchains.xml $HOME/.m2/toolchains.xml
-                                '''
-                            )
-
-                        } else {
-
-                            bat(
-                                label: "${env.CELL_NAME} | Configure Toolchains",
-                                script: '''
-                                    if not exist "%USERPROFILE%\\.m2" (
-                                        mkdir "%USERPROFILE%\\.m2"
-                                    )
-
-                                    copy /Y toolchains.xml "%USERPROFILE%\\.m2\\toolchains.xml"
-                                '''
-                            )
-                        }
-                    }
+                        copy /Y toolchains.xml "%USERPROFILE%\\.m2\\toolchains.xml"
+                    '''
                 }
             }
 
-            stage('Verify Java Environment') {
+            stage('Verify Java') {
 
-                steps {
+                withEnv([
+                    "JAVA_HOME=${env.JAVA_HOME}",
+                    "PATH+JDK=${env.JAVA_BIN}"
+                ]) {
 
-                    withEnv([
-                        "JAVA_HOME=${env.JAVA_HOME}",
-                        "PATH+JDK=${env.JAVA_BIN}"
-                    ]) {
-
-                        script {
-
-                            if (isUnix()) {
-
-                                sh(
-                                    label: "${env.CELL_NAME} | Verify Java",
-                                    script: '''
-                                        echo "JAVA_HOME=$JAVA_HOME"
-                                        java -version
-                                    '''
-                                )
-
-                            } else {
-
-                                bat(
-                                    label: "${env.CELL_NAME} | Verify Java",
-                                    script: '''
-                                        echo JAVA_HOME=%JAVA_HOME%
-                                        java -version
-                                    '''
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            stage('Verify Toolchains') {
-
-                steps {
-
-                    script {
-
-                        if (isUnix()) {
-
-                            sh(
-                                label: "${env.CELL_NAME} | Verify Toolchains",
-                                script: '''
-                                    echo "===== ~/.m2/toolchains.xml ====="
-                                    cat $HOME/.m2/toolchains.xml
-                                '''
-                            )
-
-                        } else {
-
-                            bat(
-                                label: "${env.CELL_NAME} | Verify Toolchains",
-                                script: '''
-                                    echo ===== toolchains.xml =====
-                                    type "%USERPROFILE%\\.m2\\toolchains.xml"
-                                '''
-                            )
-                        }
+                    if (isUnix()) {
+                        sh 'java -version'
+                    } else {
+                        bat 'java -version'
                     }
                 }
             }
 
             stage('Install ci.ant') {
 
-                options {
-                    timeout(time: 15, unit: 'MINUTES')
-                }
+                withEnv([
+                    "JAVA_HOME=${env.JAVA_HOME}",
+                    "PATH+JDK=${env.JAVA_BIN}"
+                ]) {
 
-                steps {
+                    if (isUnix()) {
 
-                    withEnv([
-                        "JAVA_HOME=${env.JAVA_HOME}",
-                        "PATH+JDK=${env.JAVA_BIN}"
-                    ]) {
+                        sh '''
+                            chmod +x mvnw
 
-                        script {
+                            ./mvnw -V clean install \
+                              -f ci.ant \
+                              --batch-mode \
+                              --no-transfer-progress \
+                              --errors \
+                              -DtrimStackTrace=false \
+                              -DskipTests
+                        '''
 
-                            if (isUnix()) {
+                    } else {
 
-                                sh(
-                                    label: "${env.CELL_NAME} | Install ci.ant",
-                                    script: '''
-                                        chmod +x mvnw
-
-                                        ./mvnw -V clean install \
-                                          -f ci.ant \
-                                          --batch-mode \
-                                          --no-transfer-progress \
-                                          --errors \
-                                          -DtrimStackTrace=false \
-                                          -DskipTests
-                                    '''
-                                )
-
-                            } else {
-
-                                bat(
-                                    label: "${env.CELL_NAME} | Install ci.ant",
-                                    script: '''
-                                        ci.ant\\mvnw.cmd -V clean install ^
-                                          --batch-mode ^
-                                          --no-transfer-progress ^
-                                          --errors ^
-                                          -DtrimStackTrace=false ^
-                                          -DskipTests
-                                    '''
-                                )
-                            }
-                        }
+                        bat '''
+                            ci.ant\\mvnw.cmd -V clean install ^
+                              --batch-mode ^
+                              --no-transfer-progress ^
+                              --errors ^
+                              -DtrimStackTrace=false ^
+                              -DskipTests
+                        '''
                     }
                 }
             }
 
             stage('Install ci.common') {
 
-                options {
-                    timeout(time: 15, unit: 'MINUTES')
-                }
+                withEnv([
+                    "JAVA_HOME=${env.JAVA_HOME}",
+                    "PATH+JDK=${env.JAVA_BIN}"
+                ]) {
 
-                steps {
+                    if (isUnix()) {
 
-                    withEnv([
-                        "JAVA_HOME=${env.JAVA_HOME}",
-                        "PATH+JDK=${env.JAVA_BIN}"
-                    ]) {
+                        sh '''
+                            ./mvnw -V clean install \
+                              -f ci.common \
+                              --batch-mode \
+                              --no-transfer-progress \
+                              --errors \
+                              -DtrimStackTrace=false \
+                              -DskipTests
+                        '''
 
-                        script {
+                    } else {
 
-                            if (isUnix()) {
-
-                                sh(
-                                    label: "${env.CELL_NAME} | Install ci.common",
-                                    script: '''
-                                        ./mvnw -V clean install \
-                                          -f ci.common \
-                                          --batch-mode \
-                                          --no-transfer-progress \
-                                          --errors \
-                                          -DtrimStackTrace=false \
-                                          -DskipTests
-                                    '''
-                                )
-
-                            } else {
-
-                                bat(
-                                    label: "${env.CELL_NAME} | Install ci.common",
-                                    script: '''
-                                        ci.common\\mvnw.cmd -V clean install ^
-                                          --batch-mode ^
-                                          --no-transfer-progress ^
-                                          --errors ^
-                                          -DtrimStackTrace=false ^
-                                          -DskipTests
-                                    '''
-                                )
-                            }
-                        }
+                        bat '''
+                            ci.common\\mvnw.cmd -V clean install ^
+                              --batch-mode ^
+                              --no-transfer-progress ^
+                              --errors ^
+                              -DtrimStackTrace=false ^
+                              -DskipTests
+                        '''
                     }
                 }
             }
 
-            stage('Java 17+ Integration Tests') {
+            if (!(config.javaVersion in ['8', '11'])) {
 
-                when {
-                    expression {
-                        !(env.JAVA_VERSION in ['8', '11'])
-                    }
-                }
-
-                options {
-                    timeout(time: 20, unit: 'MINUTES')
-                }
-
-                steps {
+                stage('Java 17+ Integration Tests') {
 
                     withEnv([
                         "JAVA_HOME=${env.JAVA_HOME}",
                         "PATH+JDK=${env.JAVA_BIN}"
                     ]) {
 
-                        script {
+                        def cmd =
+                            '-Ponline-its ' +
+                            '-Dinvoker.streamLogsOnFailures=true ' +
+                            '-Dinvoker.test="*setup*,*springboot-3-*,*springboot-4-*,*compile-jsp-source-17-*,*toolchain-java-warning-jvmoption*" ' +
+                            "-Druntime=${config.runtime} " +
+                            "-DruntimeVersion=${env.RUNTIME_VERSION}"
 
-                            def cmd =
-                                '-Ponline-its ' +
-                                '-Dinvoker.streamLogsOnFailures=true ' +
-                                '-Dinvoker.test="*setup*,*springboot-3-*,*springboot-4-*,*compile-jsp-source-17-*,*toolchain-java-warning-jvmoption*" ' +
-                                "-Druntime=${env.RUNTIME} " +
-                                "-DruntimeVersion=${env.RUNTIME_VERSION}"
-
-                            if (isUnix()) {
-
-                                sh(
-                                    label: "${env.CELL_NAME} | Java 17+ Tests",
-                                    script: "./mvnw -V verify ${cmd}"
-                                )
-
-                            } else {
-
-                                bat(
-                                    label: "${env.CELL_NAME} | Java 17+ Tests",
-                                    script: ".\\mvnw.cmd -V verify ${cmd}"
-                                )
-                            }
+                        if (isUnix()) {
+                            sh "./mvnw -V verify ${cmd}"
+                        } else {
+                            bat ".\\mvnw.cmd -V verify ${cmd}"
                         }
                     }
                 }
@@ -434,55 +245,33 @@ Runtime Version
 
             stage('Full Verification Tests') {
 
-                options {
-                    timeout(time: 200, unit: 'MINUTES')
-                }
+                withEnv([
+                    "JAVA_HOME=${env.JAVA_HOME}",
+                    "PATH+JDK=${env.JAVA_BIN}"
+                ]) {
 
-                steps {
+                    def cmd =
+                        '-Ponline-its ' +
+                        '-Dinvoker.streamLogsOnFailures=true ' +
+                        "-Druntime=${config.runtime} " +
+                        "-DruntimeVersion=${env.RUNTIME_VERSION}"
 
-                    withEnv([
-                        "JAVA_HOME=${env.JAVA_HOME}",
-                        "PATH+JDK=${env.JAVA_BIN}"
-                    ]) {
-
-                        script {
-
-                            def cmd =
-                                '-Ponline-its ' +
-                                '-Dinvoker.streamLogsOnFailures=true ' +
-                                "-Druntime=${env.RUNTIME} " +
-                                "-DruntimeVersion=${env.RUNTIME_VERSION}"
-
-                            if (isUnix()) {
-
-                                sh(
-                                    label: "${env.CELL_NAME} | Full Verification",
-                                    script: "./mvnw -V verify ${cmd}"
-                                )
-
-                            } else {
-
-                                bat(
-                                    label: "${env.CELL_NAME} | Full Verification",
-                                    script: ".\\mvnw.cmd -V verify ${cmd}"
-                                )
-                            }
-                        }
+                    if (isUnix()) {
+                        sh "./mvnw -V verify ${cmd}"
+                    } else {
+                        bat ".\\mvnw.cmd -V verify ${cmd}"
                     }
                 }
             }
-        }
 
-        post {
-
-            always {
-
-                junit(
-                    allowEmptyResults: true,
-                    checksName: env.CELL_NAME,
-                    testResults: '**/surefire-reports/TEST-*.xml,**/failsafe-reports/TEST-*.xml'
-                )
-            }
+            junit(
+                allowEmptyResults: true,
+                checksName: env.CELL_NAME,
+                testResults: '''
+                **/surefire-reports/TEST-*.xml,
+                **/failsafe-reports/TEST-*.xml
+                '''.trim()
+            )
         }
     }
 }

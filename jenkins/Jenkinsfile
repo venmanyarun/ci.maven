@@ -1,7 +1,0 @@
-def build = load 'jenkins/buildPipeline.groovy'
-
-build.run(
-    platform: env.PLATFORM,
-    javaVersion: env.JAVA_VERSION,
-    runtime: env.RUNTIME
-)

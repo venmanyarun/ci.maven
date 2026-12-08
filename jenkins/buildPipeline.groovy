@@ -1,8 +1,28 @@
+// Posts a per-combination commit status. account/repo/credentialsId/sha are intentionally
+// omitted so the step infers them from the job's GitHub branch source (the same credentials
+// used for the SCM checkout). A notification problem must never fail the build.
+def notifyGithub(String context, String status, String description) {
+    try {
+        githubNotify(
+            context: context,
+            status: status,
+            description: description
+        )
+    } catch (Throwable e) {
+        echo "WARNING: could not post GitHub status '${context}' (${status}): ${e.message}"
+    }
+}
+
 def run(Map config) {
 
     def cfg = readYaml(
         file: 'jenkins/ci-config.yaml'
     )
+
+    def statusContext = "ci.maven/${config.platform}-java${config.javaVersion}-${config.runtime}"
+    def finalStatus = 'SUCCESS'
+
+    notifyGithub(statusContext, 'PENDING', 'Build started')
 
     timeout(
         time: config.platform == 'windows' ? 270 : 240,
@@ -262,6 +282,12 @@ def run(Map config) {
                     }
                 }
             }
+        } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException e) {
+            finalStatus = 'ERROR'
+            throw e
+        } catch (Throwable e) {
+            finalStatus = 'FAILURE'
+            throw e
         } finally {
 
             junit(
@@ -280,6 +306,16 @@ def run(Map config) {
                 **/target/it/**/logFile*.txt,
                 **/failsafe-reports/**
                 '''.trim()
+            )
+
+            if (finalStatus == 'SUCCESS' && currentBuild.currentResult != 'SUCCESS') {
+                finalStatus = 'FAILURE'
+            }
+
+            notifyGithub(
+                statusContext,
+                finalStatus,
+                finalStatus == 'SUCCESS' ? 'Build succeeded' : "Build ${finalStatus.toLowerCase()}"
             )
         }
     }

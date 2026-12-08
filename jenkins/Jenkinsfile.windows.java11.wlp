@@ -1,6 +1,10 @@
 pipeline {
 
-    agent any
+    agent { label 'windows' }
+
+    options {
+        disableConcurrentBuilds(abortPrevious: true)
+    }
 
     stages {
 
@@ -11,8 +15,8 @@ pipeline {
                 script {
 
                     load('jenkins/buildPipeline.groovy').run(
-                        platform: 'linux',
-                        javaVersion: '25',
+                        platform: 'windows',
+                        javaVersion: '11',
                         runtime: 'wlp'
                     )
                 }

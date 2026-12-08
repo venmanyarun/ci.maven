@@ -1,6 +1,10 @@
 pipeline {
 
-    agent any
+    agent { label 'windows' }
+
+    options {
+        disableConcurrentBuilds(abortPrevious: true)
+    }
 
     stages {
 

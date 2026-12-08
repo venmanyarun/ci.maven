@@ -4,12 +4,11 @@ def run(Map config) {
         file: 'jenkins/ci-config.yaml'
     )
 
-    node(config.platform == 'windows' ? 'windows' : '') {
-
-        timeout(
-            time: config.platform == 'windows' ? 170 : 130,
-            unit: 'MINUTES'
-        ) {
+    timeout(
+        time: config.platform == 'windows' ? 190 : 180,
+        unit: 'MINUTES'
+    ) {
+        try {
 
             stage('Initialize') {
 
@@ -86,34 +85,34 @@ def run(Map config) {
                 writeFile(
                     file: 'toolchains.xml',
                     text: """<?xml version="1.0" encoding="UTF-8"?>
-<toolchains>
+    <toolchains>
 
-  <toolchain>
+      <toolchain>
     <type>jdk</type>
     <provides><version>8</version></provides>
     <configuration>
       <jdkHome>${jdk8}</jdkHome>
     </configuration>
-  </toolchain>
+      </toolchain>
 
-  <toolchain>
+      <toolchain>
     <type>jdk</type>
     <provides><version>11</version></provides>
     <configuration>
       <jdkHome>${jdk11}</jdkHome>
     </configuration>
-  </toolchain>
+      </toolchain>
 
-  <toolchain>
+      <toolchain>
     <type>jdk</type>
     <provides><version>25</version></provides>
     <configuration>
       <jdkHome>${jdk25}</jdkHome>
     </configuration>
-  </toolchain>
+      </toolchain>
 
-</toolchains>
-"""
+    </toolchains>
+    """
                 )
 
                 if (isUnix()) {
@@ -263,6 +262,7 @@ def run(Map config) {
                     }
                 }
             }
+        } finally {
 
             junit(
                 allowEmptyResults: true,
@@ -270,6 +270,15 @@ def run(Map config) {
                 testResults: '''
                 **/surefire-reports/TEST-*.xml,
                 **/failsafe-reports/TEST-*.xml
+                '''.trim()
+            )
+
+            archiveArtifacts(
+                allowEmptyArchive: true,
+                artifacts: '''
+                **/target/it/**/build.log,
+                **/target/it/**/logFile*.txt,
+                **/failsafe-reports/**
                 '''.trim()
             )
         }

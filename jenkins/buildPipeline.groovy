@@ -5,7 +5,7 @@ def run(Map config) {
     )
 
     timeout(
-        time: config.platform == 'windows' ? 190 : 180,
+        time: config.platform == 'windows' ? 270 : 240,
         unit: 'MINUTES'
     ) {
         try {
@@ -85,34 +85,34 @@ def run(Map config) {
                 writeFile(
                     file: 'toolchains.xml',
                     text: """<?xml version="1.0" encoding="UTF-8"?>
-    <toolchains>
+<toolchains>
 
-      <toolchain>
+  <toolchain>
     <type>jdk</type>
     <provides><version>8</version></provides>
     <configuration>
       <jdkHome>${jdk8}</jdkHome>
     </configuration>
-      </toolchain>
+  </toolchain>
 
-      <toolchain>
+  <toolchain>
     <type>jdk</type>
     <provides><version>11</version></provides>
     <configuration>
       <jdkHome>${jdk11}</jdkHome>
     </configuration>
-      </toolchain>
+  </toolchain>
 
-      <toolchain>
+  <toolchain>
     <type>jdk</type>
     <provides><version>25</version></provides>
     <configuration>
       <jdkHome>${jdk25}</jdkHome>
     </configuration>
-      </toolchain>
+  </toolchain>
 
-    </toolchains>
-    """
+</toolchains>
+"""
                 )
 
                 if (isUnix()) {

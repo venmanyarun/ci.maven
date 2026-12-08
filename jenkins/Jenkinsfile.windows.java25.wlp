@@ -16,7 +16,7 @@ pipeline {
 
                     load('jenkins/buildPipeline.groovy').run(
                         platform: 'windows',
-                        javaVersion: '11',
+                        javaVersion: '25',
                         runtime: 'wlp'
                     )
                 }

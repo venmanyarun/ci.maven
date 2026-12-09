@@ -286,9 +286,8 @@ def run(Map config) {
             throw e
         } finally {
 
-            // Reporting/archiving problems (e.g. the nested ITs delete or leave dangling files
-            // under target/it) must never skip the final commit status below, otherwise the
-            // per-combination context stays PENDING on the PR.
+            // Reporting/archiving problems must never skip the final commit status below,
+            // otherwise the per-combination context stays PENDING on the PR.
             try {
                 junit(
                     allowEmptyResults: true,
@@ -301,22 +300,30 @@ def run(Map config) {
             } catch (Throwable e) {
                 echo "WARNING: could not record test results: ${e.message}"
             }
+            echo "Build result after junit: ${currentBuild.currentResult}"
 
-            try {
-                archiveArtifacts(
-                    allowEmptyArchive: true,
-                    followSymlinks: false,
-                    artifacts: '''
-                    **/target/it/**/build.log,
-                    **/target/it/**/logFile*.txt,
-                    **/failsafe-reports/**
-                    '''.trim()
-                )
-            } catch (Throwable e) {
-                echo "WARNING: could not archive artifacts: ${e.message}"
+            // Only archive logs when the build did not succeed: they are only needed to debug a
+            // failure, and skipping the step on success keeps a passing build from being marked
+            // UNSTABLE (the nested ITs' cleanTest.bsh deletes files while Jenkins copies them).
+            if (finalStatus != 'SUCCESS') {
+                try {
+                    archiveArtifacts(
+                        allowEmptyArchive: true,
+                        followSymlinks: false,
+                        artifacts: '''
+                        **/target/it/**/build.log,
+                        **/target/it/**/logFile*.txt,
+                        **/failsafe-reports/**
+                        '''.trim()
+                    )
+                } catch (Throwable e) {
+                    echo "WARNING: could not archive artifacts: ${e.message}"
+                }
             }
 
-            if (finalStatus == 'SUCCESS' && currentBuild.currentResult != 'SUCCESS') {
+            // UNSTABLE is not a failure of the build itself (Maven passed), so it must not
+            // turn the GitHub status red; only FAILURE/ABORTED/NOT_BUILT do.
+            if (finalStatus == 'SUCCESS' && !(currentBuild.currentResult in ['SUCCESS', 'UNSTABLE'])) {
                 finalStatus = 'FAILURE'
             }
 

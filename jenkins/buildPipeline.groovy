@@ -13,6 +13,30 @@ def notifyGithub(String context, String status, String description) {
     }
 }
 
+// Runs the body with the Liberty Tools Artifactory mirror configured for Maven.
+// Credentials are exposed as env vars read by the mirror's settings.xml, and the settings
+// file path is exposed as LT_ARTIFACTORY_SETTINGS_FILE for use with -s.
+def withArtifactory(Closure body) {
+    withCredentials([
+        string(credentialsId: 'wasdev.artifactory.username', variable: 'LT_ARTIFACTORY_USERNAME'),
+        string(credentialsId: 'wasdev.artifactory.password', variable: 'LT_ARTIFACTORY_PASSWORD')
+    ]) {
+        configFileProvider([
+            configFile(fileId: 'liberty.tools.artifactory.settings.xml', variable: 'LT_ARTIFACTORY_SETTINGS_FILE')
+        ]) {
+            body()
+        }
+    }
+}
+
+// Maven argument that routes a build through the mirror. The nested invoker-plugin ITs
+// inherit the outer build's effective settings, so they use the mirror as well.
+def artifactoryArgs() {
+    return isUnix()
+        ? '-s "$LT_ARTIFACTORY_SETTINGS_FILE"'
+        : '-s "%LT_ARTIFACTORY_SETTINGS_FILE%"'
+}
+
 def run(Map config) {
 
     def cfg = readYaml(
@@ -169,77 +193,107 @@ def run(Map config) {
                 }
             }
 
-            stage('Install ci.ant') {
+            withArtifactory {
 
-                withEnv([
-                    "JAVA_HOME=${env.JAVA_HOME}",
-                    "PATH+JDK=${env.JAVA_BIN}"
-                ]) {
+                stage('Install ci.ant') {
 
-                    if (isUnix()) {
+                    withEnv([
+                        "JAVA_HOME=${env.JAVA_HOME}",
+                        "PATH+JDK=${env.JAVA_BIN}"
+                    ]) {
 
-                        sh '''
-                            chmod +x mvnw
+                        if (isUnix()) {
 
-                            ./mvnw -V clean install \
-                              -f ci.ant \
-                              --batch-mode \
-                              --no-transfer-progress \
-                              --errors \
-                              -DtrimStackTrace=false \
-                              -DskipTests
-                        '''
+                            sh '''
+                                chmod +x mvnw
 
-                    } else {
+                                ./mvnw -V clean install \
+                                  -s "$LT_ARTIFACTORY_SETTINGS_FILE" \
+                                  -f ci.ant \
+                                  --batch-mode \
+                                  --no-transfer-progress \
+                                  --errors \
+                                  -DtrimStackTrace=false \
+                                  -DskipTests
+                            '''
 
-                        bat '''
-                            ci.ant\\mvnw.cmd -V clean install ^
-                              --batch-mode ^
-                              --no-transfer-progress ^
-                              --errors ^
-                              -DtrimStackTrace=false ^
-                              -DskipTests
-                        '''
+                        } else {
+
+                            bat '''
+                                ci.ant\\mvnw.cmd -V clean install ^
+                                  -s "%LT_ARTIFACTORY_SETTINGS_FILE%" ^
+                                  --batch-mode ^
+                                  --no-transfer-progress ^
+                                  --errors ^
+                                  -DtrimStackTrace=false ^
+                                  -DskipTests
+                            '''
+                        }
                     }
                 }
-            }
 
-            stage('Install ci.common') {
+                stage('Install ci.common') {
 
-                withEnv([
-                    "JAVA_HOME=${env.JAVA_HOME}",
-                    "PATH+JDK=${env.JAVA_BIN}"
-                ]) {
+                    withEnv([
+                        "JAVA_HOME=${env.JAVA_HOME}",
+                        "PATH+JDK=${env.JAVA_BIN}"
+                    ]) {
 
-                    if (isUnix()) {
+                        if (isUnix()) {
 
-                        sh '''
-                            ./mvnw -V clean install \
-                              -f ci.common \
-                              --batch-mode \
-                              --no-transfer-progress \
-                              --errors \
-                              -DtrimStackTrace=false \
-                              -DskipTests
-                        '''
+                            sh '''
+                                ./mvnw -V clean install \
+                                  -s "$LT_ARTIFACTORY_SETTINGS_FILE" \
+                                  -f ci.common \
+                                  --batch-mode \
+                                  --no-transfer-progress \
+                                  --errors \
+                                  -DtrimStackTrace=false \
+                                  -DskipTests
+                            '''
 
-                    } else {
+                        } else {
 
-                        bat '''
-                            ci.common\\mvnw.cmd -V clean install ^
-                              --batch-mode ^
-                              --no-transfer-progress ^
-                              --errors ^
-                              -DtrimStackTrace=false ^
-                              -DskipTests
-                        '''
+                            bat '''
+                                ci.common\\mvnw.cmd -V clean install ^
+                                  -s "%LT_ARTIFACTORY_SETTINGS_FILE%" ^
+                                  --batch-mode ^
+                                  --no-transfer-progress ^
+                                  --errors ^
+                                  -DtrimStackTrace=false ^
+                                  -DskipTests
+                            '''
+                        }
                     }
                 }
-            }
 
-            if (!(config.javaVersion in ['8', '11'])) {
+                if (!(config.javaVersion in ['8', '11'])) {
 
-                stage('Java 17+ Integration Tests') {
+                    stage('Java 17+ Integration Tests') {
+
+                        withEnv([
+                            "JAVA_HOME=${env.JAVA_HOME}",
+                            "PATH+JDK=${env.JAVA_BIN}"
+                        ]) {
+
+                            def cmd =
+                                "${artifactoryArgs()} " +
+                                '-Ponline-its ' +
+                                '-Dinvoker.streamLogsOnFailures=true ' +
+                                '-Dinvoker.test="*setup*,*springboot-3-*,*springboot-4-*,*compile-jsp-source-17-*,*toolchain-java-warning-jvmoption*" ' +
+                                "-Druntime=${config.runtime} " +
+                                "-DruntimeVersion=${env.RUNTIME_VERSION}"
+
+                            if (isUnix()) {
+                                sh "./mvnw -V verify ${cmd}"
+                            } else {
+                                bat ".\\mvnw.cmd -V verify ${cmd}"
+                            }
+                        }
+                    }
+                }
+
+                stage('Full Verification Tests') {
 
                     withEnv([
                         "JAVA_HOME=${env.JAVA_HOME}",
@@ -247,9 +301,9 @@ def run(Map config) {
                     ]) {
 
                         def cmd =
+                            "${artifactoryArgs()} " +
                             '-Ponline-its ' +
                             '-Dinvoker.streamLogsOnFailures=true ' +
-                            '-Dinvoker.test="*setup*,*springboot-3-*,*springboot-4-*,*compile-jsp-source-17-*,*toolchain-java-warning-jvmoption*" ' +
                             "-Druntime=${config.runtime} " +
                             "-DruntimeVersion=${env.RUNTIME_VERSION}"
 
@@ -258,27 +312,6 @@ def run(Map config) {
                         } else {
                             bat ".\\mvnw.cmd -V verify ${cmd}"
                         }
-                    }
-                }
-            }
-
-            stage('Full Verification Tests') {
-
-                withEnv([
-                    "JAVA_HOME=${env.JAVA_HOME}",
-                    "PATH+JDK=${env.JAVA_BIN}"
-                ]) {
-
-                    def cmd =
-                        '-Ponline-its ' +
-                        '-Dinvoker.streamLogsOnFailures=true ' +
-                        "-Druntime=${config.runtime} " +
-                        "-DruntimeVersion=${env.RUNTIME_VERSION}"
-
-                    if (isUnix()) {
-                        sh "./mvnw -V verify ${cmd}"
-                    } else {
-                        bat ".\\mvnw.cmd -V verify ${cmd}"
                     }
                 }
             }

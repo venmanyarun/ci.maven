@@ -286,23 +286,35 @@ def run(Map config) {
             throw e
         } finally {
 
-            junit(
-                allowEmptyResults: true,
-                checksName: env.CELL_NAME,
-                testResults: '''
-                **/surefire-reports/TEST-*.xml,
-                **/failsafe-reports/TEST-*.xml
-                '''.trim()
-            )
+            // Reporting/archiving problems (e.g. the nested ITs delete or leave dangling files
+            // under target/it) must never skip the final commit status below, otherwise the
+            // per-combination context stays PENDING on the PR.
+            try {
+                junit(
+                    allowEmptyResults: true,
+                    checksName: env.CELL_NAME,
+                    testResults: '''
+                    **/surefire-reports/TEST-*.xml,
+                    **/failsafe-reports/TEST-*.xml
+                    '''.trim()
+                )
+            } catch (Throwable e) {
+                echo "WARNING: could not record test results: ${e.message}"
+            }
 
-            archiveArtifacts(
-                allowEmptyArchive: true,
-                artifacts: '''
-                **/target/it/**/build.log,
-                **/target/it/**/logFile*.txt,
-                **/failsafe-reports/**
-                '''.trim()
-            )
+            try {
+                archiveArtifacts(
+                    allowEmptyArchive: true,
+                    followSymlinks: false,
+                    artifacts: '''
+                    **/target/it/**/build.log,
+                    **/target/it/**/logFile*.txt,
+                    **/failsafe-reports/**
+                    '''.trim()
+                )
+            } catch (Throwable e) {
+                echo "WARNING: could not archive artifacts: ${e.message}"
+            }
 
             if (finalStatus == 'SUCCESS' && currentBuild.currentResult != 'SUCCESS') {
                 finalStatus = 'FAILURE'

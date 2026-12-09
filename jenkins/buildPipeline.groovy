@@ -37,6 +37,15 @@ def artifactoryArgs() {
         : '-s "%LT_ARTIFACTORY_SETTINGS_FILE%"'
 }
 
+// Runs Maven (from the managed Maven tool on PATH) with a shell suited to the agent OS.
+def mvn(String args) {
+    if (isUnix()) {
+        sh "mvn ${args}"
+    } else {
+        bat "mvn ${args}"
+    }
+}
+
 def run(Map config) {
 
     def cfg = readYaml(
@@ -193,76 +202,30 @@ def run(Map config) {
                 }
             }
 
+            def mavenHome
+
+            stage('Configure Maven') {
+
+                mavenHome = tool(type: 'maven', name: 'Maven 3.9.6')
+            }
+
             withArtifactory {
 
-                stage('Install ci.ant') {
+                for (project in ['ci.ant', 'ci.common']) {
 
-                    withEnv([
-                        "JAVA_HOME=${env.JAVA_HOME}",
-                        "PATH+JDK=${env.JAVA_BIN}"
-                    ]) {
+                    stage("Install ${project}") {
 
-                        if (isUnix()) {
+                        withEnv([
+                            "JAVA_HOME=${env.JAVA_HOME}",
+                            "PATH+JDK=${env.JAVA_BIN}",
+                            "PATH+MAVEN=${mavenHome}/bin"
+                        ]) {
 
-                            sh '''
-                                chmod +x mvnw
-
-                                ./mvnw -V clean install \
-                                  -s "$LT_ARTIFACTORY_SETTINGS_FILE" \
-                                  -f ci.ant \
-                                  --batch-mode \
-                                  --no-transfer-progress \
-                                  --errors \
-                                  -DtrimStackTrace=false \
-                                  -DskipTests
-                            '''
-
-                        } else {
-
-                            bat '''
-                                ci.ant\\mvnw.cmd -V clean install ^
-                                  -s "%LT_ARTIFACTORY_SETTINGS_FILE%" ^
-                                  --batch-mode ^
-                                  --no-transfer-progress ^
-                                  --errors ^
-                                  -DtrimStackTrace=false ^
-                                  -DskipTests
-                            '''
-                        }
-                    }
-                }
-
-                stage('Install ci.common') {
-
-                    withEnv([
-                        "JAVA_HOME=${env.JAVA_HOME}",
-                        "PATH+JDK=${env.JAVA_BIN}"
-                    ]) {
-
-                        if (isUnix()) {
-
-                            sh '''
-                                ./mvnw -V clean install \
-                                  -s "$LT_ARTIFACTORY_SETTINGS_FILE" \
-                                  -f ci.common \
-                                  --batch-mode \
-                                  --no-transfer-progress \
-                                  --errors \
-                                  -DtrimStackTrace=false \
-                                  -DskipTests
-                            '''
-
-                        } else {
-
-                            bat '''
-                                ci.common\\mvnw.cmd -V clean install ^
-                                  -s "%LT_ARTIFACTORY_SETTINGS_FILE%" ^
-                                  --batch-mode ^
-                                  --no-transfer-progress ^
-                                  --errors ^
-                                  -DtrimStackTrace=false ^
-                                  -DskipTests
-                            '''
+                            mvn(
+                                "-V clean install -f ${project} ${artifactoryArgs()} " +
+                                '--batch-mode --no-transfer-progress --errors ' +
+                                '-DtrimStackTrace=false -DskipTests'
+                            )
                         }
                     }
                 }
@@ -323,23 +286,35 @@ def run(Map config) {
             throw e
         } finally {
 
-            junit(
-                allowEmptyResults: true,
-                checksName: env.CELL_NAME,
-                testResults: '''
-                **/surefire-reports/TEST-*.xml,
-                **/failsafe-reports/TEST-*.xml
-                '''.trim()
-            )
+            // Reporting/archiving problems (e.g. the nested ITs delete or leave dangling files
+            // under target/it) must never skip the final commit status below, otherwise the
+            // per-combination context stays PENDING on the PR.
+            try {
+                junit(
+                    allowEmptyResults: true,
+                    checksName: env.CELL_NAME,
+                    testResults: '''
+                    **/surefire-reports/TEST-*.xml,
+                    **/failsafe-reports/TEST-*.xml
+                    '''.trim()
+                )
+            } catch (Throwable e) {
+                echo "WARNING: could not record test results: ${e.message}"
+            }
 
-            archiveArtifacts(
-                allowEmptyArchive: true,
-                artifacts: '''
-                **/target/it/**/build.log,
-                **/target/it/**/logFile*.txt,
-                **/failsafe-reports/**
-                '''.trim()
-            )
+            try {
+                archiveArtifacts(
+                    allowEmptyArchive: true,
+                    followSymlinks: false,
+                    artifacts: '''
+                    **/target/it/**/build.log,
+                    **/target/it/**/logFile*.txt,
+                    **/failsafe-reports/**
+                    '''.trim()
+                )
+            } catch (Throwable e) {
+                echo "WARNING: could not archive artifacts: ${e.message}"
+            }
 
             if (finalStatus == 'SUCCESS' && currentBuild.currentResult != 'SUCCESS') {
                 finalStatus = 'FAILURE'

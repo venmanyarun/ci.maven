@@ -230,13 +230,19 @@ def run(Map config) {
                     }
                 }
 
+                // The Maven wrapper unpacks Maven into $MAVEN_USER_HOME/wrapper/dists. Jobs
+                // running concurrently on one agent would otherwise share ~/.m2/wrapper and
+                // corrupt each other's install, so give every job its own wrapper home.
+                def wrapperHome = "${env.WORKSPACE}/.mvn-user-home"
+
                 if (!(config.javaVersion in ['8', '11'])) {
 
                     stage('Java 17+ Integration Tests') {
 
                         withEnv([
                             "JAVA_HOME=${env.JAVA_HOME}",
-                            "PATH+JDK=${env.JAVA_BIN}"
+                            "PATH+JDK=${env.JAVA_BIN}",
+                            "MAVEN_USER_HOME=${wrapperHome}"
                         ]) {
 
                             def cmd =
@@ -260,7 +266,8 @@ def run(Map config) {
 
                     withEnv([
                         "JAVA_HOME=${env.JAVA_HOME}",
-                        "PATH+JDK=${env.JAVA_BIN}"
+                        "PATH+JDK=${env.JAVA_BIN}",
+                        "MAVEN_USER_HOME=${wrapperHome}"
                     ]) {
 
                         def cmd =

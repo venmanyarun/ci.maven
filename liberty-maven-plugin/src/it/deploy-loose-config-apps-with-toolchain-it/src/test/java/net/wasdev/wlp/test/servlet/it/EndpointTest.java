@@ -30,7 +30,7 @@ public class EndpointTest {
 
     @BeforeClass
     public static void init() {
-        URL = "http://localhost:9080/deploy-app/servlet";
+        URL = "http://localhost:" + System.getProperty("itHttpPort", "9080") + "/deploy-app/servlet";
     }
 
     @Test

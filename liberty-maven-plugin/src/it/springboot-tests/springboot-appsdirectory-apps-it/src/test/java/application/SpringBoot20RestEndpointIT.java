@@ -29,7 +29,7 @@ public class SpringBoot20RestEndpointIT {
     @Test
     public void testSpringRestBootEndpoint() throws Exception {
 
-        URL requestUrl = new URL("http://localhost:9080/spring/");
+        URL requestUrl = new URL("http://localhost:" + System.getProperty("itHttpPort", "9080") + "/spring/");
         HttpURLConnection conn = (HttpURLConnection) requestUrl.openConnection();
 
         if (conn != null) {

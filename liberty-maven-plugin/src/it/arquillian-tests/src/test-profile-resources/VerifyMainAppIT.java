@@ -44,8 +44,8 @@ public class VerifyMainAppIT {
         // Arquillian test application by looking at the build.log console
         // output.
 
-        String mainAppOutput = "[AUDIT   ] CWWKT0016I: Web application available (default_host): http://localhost:9080/test-configure-arquillian/";
-        String testAppOutput = "[AUDIT   ] CWWKT0016I: Web application available (default_host): http://localhost:9080/test/";
+        String mainAppOutput = "[AUDIT   ] CWWKT0016I: Web application available (default_host): http://localhost:" + System.getProperty("itHttpPort", "9080") + "/test-configure-arquillian/";
+        String testAppOutput = "[AUDIT   ] CWWKT0016I: Web application available (default_host): http://localhost:" + System.getProperty("itHttpPort", "9080") + "/test/";
 
         boolean foundMainApp = false;
 

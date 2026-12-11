@@ -10,13 +10,15 @@
     <packaging>ear</packaging>
 
     <properties>
+      <itHttpPort2>9081</itHttpPort2>
+      <itHttpsPort2>9444</itHttpsPort2>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.source>1.8</maven.compiler.source>
         <maven.compiler.target>1.8</maven.compiler.target>
         <!-- Liberty configuration -->
-        <liberty.var.default.http.port>9081</liberty.var.default.http.port>
-        <liberty.var.default.https.port>9444</liberty.var.default.https.port>
+        <liberty.var.default.http.port>${itHttpPort2}</liberty.var.default.http.port>
+        <liberty.var.default.https.port>${itHttpsPort2}</liberty.var.default.https.port>
         <!-- Test Configuration -->
         <!-- <skipTests>true</skipTests> -->
         <!-- <skipITs>true</skipITs> -->

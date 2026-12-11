@@ -4,4 +4,7 @@
     </featureManager>
         
     <webApplication id="toolchain-start-status-it" location="toolchain-start-status-it.war" name="toolchain-start-status-it"/>
+    <variable name="default.http.port" defaultValue="9080"/>
+    <variable name="default.https.port" defaultValue="9443"/>
+    <httpEndpoint id="defaultHttpEndpoint" httpPort="${default.http.port}" httpsPort="${default.https.port}"/>
 </server>

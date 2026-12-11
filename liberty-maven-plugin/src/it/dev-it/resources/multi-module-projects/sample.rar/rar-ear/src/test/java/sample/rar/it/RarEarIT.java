@@ -30,7 +30,7 @@ public class RarEarIT {
 
     @BeforeClass
     public static void init() {
-        URL = "http://localhost:9080/rar-war";
+        URL = "http://localhost:" + System.getProperty("itHttpPort", "9080") + "/rar-war";
     }
 
     @Test

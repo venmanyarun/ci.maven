@@ -17,8 +17,8 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <package.type>usr</package.type>
         <include>minify</include>
-        <http.port>9080</http.port>
-        <https.port>9443</https.port>
+        <http.port>${itHttpPort}</http.port>
+        <https.port>${itHttpsPort}</https.port>
         <app.name>${project.artifactId}</app.name>
     </properties>
 

@@ -44,8 +44,8 @@ public class MultiModuleTypeJTest extends BaseMultiModuleTest {
 
    @Test
    public void endpointTest() throws Exception {
-      assertEndpointContent("http://localhost:9080/converter1", "Height Converter");
-      assertEndpointContent("http://localhost:9080/converter2", "Height Converter");
+      assertEndpointContent("http://localhost:" + System.getProperty("itHttpPort", "9080") + "/converter1", "Height Converter");
+      assertEndpointContent("http://localhost:" + System.getProperty("itHttpPort", "9080") + "/converter2", "Height Converter");
    }
 
    @Test

@@ -13,6 +13,11 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.source>1.8</maven.compiler.source>
         <maven.compiler.target>1.8</maven.compiler.target>
+        <!-- Defaults; overridden by -DitHttpPort etc. forwarded from the root pom -->
+        <itHttpPort>9080</itHttpPort>
+        <itHttpsPort>9443</itHttpsPort>
+        <itHttpPort2>9081</itHttpPort2>
+        <itHttpsPort2>9444</itHttpsPort2>
     </properties>
 
     <profiles>

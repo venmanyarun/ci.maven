@@ -16,13 +16,15 @@
 
 
     <properties>
+      <itHttpPort>9080</itHttpPort>
+      <itHttpsPort>9443</itHttpsPort>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.source>1.8</maven.compiler.source>
         <maven.compiler.target>1.8</maven.compiler.target>
         <!-- Liberty configuration -->
-        <liberty.var.default.http.port>9080</liberty.var.default.http.port>
-        <liberty.var.default.https.port>9443</liberty.var.default.https.port>
+        <liberty.var.default.http.port>${itHttpPort}</liberty.var.default.http.port>
+        <liberty.var.default.https.port>${itHttpsPort}</liberty.var.default.https.port>
         <!-- EAR_PROPS_SKIP_TESTS -->
     </properties>
 

@@ -16,7 +16,7 @@ import net.wasdev.wlp.maven.test.support.HttpUtils;
 
 public class PluginEBATest {
 
-    private String baseURL = "http://localhost:9080/";
+    private String baseURL = "http://localhost:" + System.getProperty("itHttpPort", "9080") + "/";
 
     @Test
     public void testWAB() throws Exception {

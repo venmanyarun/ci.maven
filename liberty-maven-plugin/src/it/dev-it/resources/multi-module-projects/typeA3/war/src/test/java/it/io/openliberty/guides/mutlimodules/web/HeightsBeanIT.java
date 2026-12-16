@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 
 public class HeightsBeanIT {
     String war = "converter";
-    String urlBase = "http://localhost:" + "9080" + "/" + war + "/";
+    String urlBase = "http://localhost:" + System.getProperty("itHttpPort", "9080") + "/" + war + "/";
 
     @Test
     public void testIndexPage() throws Exception {

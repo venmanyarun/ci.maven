@@ -14,7 +14,7 @@ import org.junit.Test;
 public class SkipServerTestIT {
 
     private String host = "localhost";
-    private Integer port = 9080;
+    private Integer port = Integer.getInteger("itHttpPort", 9080);
 
     @Test
     public void testWAR() throws Exception {

@@ -37,6 +37,28 @@ def artifactoryArgs() {
         : '-s "%LT_ARTIFACTORY_SETTINGS_FILE%"'
 }
 
+// The ITs start Liberty servers on fixed ports, so jobs that share one agent (the Windows jobs)
+// must not use the same ones. Each combination gets its own port range via the itHttpPort,
+// itHttpsPort, itHttpPort2 and itHttpsPort2 properties that the ITs read (defaults 9080, 9443,
+// 9081, 9444). Linux jobs run on separate agents and keep the defaults.
+def itPortArgs(Map config) {
+    if (config.platform != 'windows') {
+        return ''
+    }
+    def offsets = [
+        '8-ol'   : 0,
+        '8-wlp'  : 100,
+        '25-ol'  : 200,
+        '25-wlp' : 300
+    ]
+    def offset = offsets["${config.javaVersion}-${config.runtime}"]
+    if (offset == null) {
+        error "No IT port range defined for java ${config.javaVersion} / ${config.runtime}"
+    }
+    return "-DitHttpPort=${9080 + offset} -DitHttpsPort=${9443 + offset} " +
+           "-DitHttpPort2=${9081 + offset} -DitHttpsPort2=${9444 + offset} "
+}
+
 // Runs Maven (from the managed Maven tool on PATH) with a shell suited to the agent OS.
 def mvn(String args) {
     if (isUnix()) {
@@ -247,6 +269,7 @@ def run(Map config) {
 
                             def cmd =
                                 "${artifactoryArgs()} " +
+                                itPortArgs(config) +
                                 '-Ponline-its ' +
                                 '-Dinvoker.streamLogsOnFailures=true ' +
                                 '-Dinvoker.test="*setup*,*springboot-3-*,*springboot-4-*,*compile-jsp-source-17-*,*toolchain-java-warning-jvmoption*" ' +
@@ -272,6 +295,7 @@ def run(Map config) {
 
                         def cmd =
                             "${artifactoryArgs()} " +
+                            itPortArgs(config) +
                             '-Ponline-its ' +
                             '-Dinvoker.streamLogsOnFailures=true ' +
                             "-Druntime=${config.runtime} " +

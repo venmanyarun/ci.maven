@@ -9,6 +9,8 @@
   <packaging>war</packaging>
 
   <properties>
+    <itHttpPort>9080</itHttpPort>
+    <itHttpsPort>9443</itHttpsPort>
     <project.build.sourceEncoding>ISO_8859_1</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <maven.compiler.source>1.8</maven.compiler.source>
@@ -16,8 +18,8 @@
     <liberty.jvm.minheap>-Xms512m</liberty.jvm.minheap>
     <app.name>LibertyProject</app.name>
     <!-- tag::ports[] -->
-    <testServerHttpPort>9080</testServerHttpPort>
-    <testServerHttpsPort>9443</testServerHttpsPort>
+    <testServerHttpPort>${itHttpPort}</testServerHttpPort>
+    <testServerHttpsPort>${itHttpsPort}</testServerHttpsPort>
     <!-- end::ports[] -->
     <packaging.type>usr</packaging.type>
 

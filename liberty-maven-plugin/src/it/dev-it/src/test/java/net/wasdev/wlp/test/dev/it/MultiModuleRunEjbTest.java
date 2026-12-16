@@ -39,7 +39,7 @@ public class MultiModuleRunEjbTest extends BaseMultiModuleTest {
 
    @Test
    public void runTest() throws Exception {
-      assertEndpointContent("http://localhost:9080/ejb-war/ejbservlet", "Hello EJB World.");
+      assertEndpointContent("http://localhost:" + System.getProperty("itHttpPort", "9080") + "/ejb-war/ejbservlet", "Hello EJB World.");
    }
 
    @AfterClass

@@ -6,14 +6,16 @@
   <version>1.0.0-SNAPSHOT</version>
   <packaging>war</packaging>
     <properties>
+      <itHttpPort>9080</itHttpPort>
+      <itHttpsPort>9443</itHttpsPort>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.source>1.8</maven.compiler.source>
         <maven.compiler.target>1.8</maven.compiler.target>
         <app.name>LibertyProject</app.name>
         <!-- tag::ports[] -->
-        <testServerHttpPort>9080</testServerHttpPort>
-        <testServerHttpsPort>9443</testServerHttpsPort>
+        <testServerHttpPort>${itHttpPort}</testServerHttpPort>
+        <testServerHttpsPort>${itHttpsPort}</testServerHttpsPort>
         <!-- end::ports[] -->
         <package.file>microprofile-rest-client.zip</package.file>
         <packaging.type>usr</packaging.type>

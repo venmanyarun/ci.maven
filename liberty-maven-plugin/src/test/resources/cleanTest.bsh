@@ -21,6 +21,13 @@ if (basedir.getName().contains("verify-user-feature-it")) {
     source(postScript);
 }
 //Runs clean in the test project directory
-Runtime.getRuntime().exec("../../../../mvnw clean", null, basedir);
+try {
+    boolean isWindows = System.getProperty("os.name").toLowerCase().contains("win");
+    String mvnwCmd = isWindows ? "cmd /c ..\\..\\..\\..\\mvnw.cmd clean" : "../../../../mvnw clean";
+    Process p = Runtime.getRuntime().exec(mvnwCmd, null, basedir);
+    p.waitFor();
+} catch (Exception e) {
+    System.out.println("Warning: failed to run mvnw clean in " + basedir + ": " + e.getMessage());
+}
 System.out.println("Cleaned target dir(s) for " + basedir);
 return flag;

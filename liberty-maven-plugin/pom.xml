@@ -15,6 +15,16 @@
     <description>Liberty Maven Plugin : Install, Start/Stop, Package, Create Server, Deploy/Undeploy applications</description>
     <url>https://github.com/OpenLiberty/ci.maven</url>
 
+    <properties>
+        <!-- Ports used by the integration tests. They are forwarded to every IT build so that
+             builds running at the same time on one machine can use different ports:
+             -DitHttpPort=9180 -DitHttpsPort=9543 -DitHttpPort2=9181 -DitHttpsPort2=9544 -->
+        <itHttpPort>9080</itHttpPort>
+        <itHttpsPort>9443</itHttpsPort>
+        <itHttpPort2>9081</itHttpPort2>
+        <itHttpsPort2>9444</itHttpsPort2>
+    </properties>
+
     <prerequisites>
         <maven>${maven.version}</maven>
     </prerequisites>
@@ -154,7 +164,17 @@
                             <cloneProjectsTo>${project.build.directory}/it</cloneProjectsTo>
                             <properties>
                                 <libertyInstallDir>${libertyInstallDir}</libertyInstallDir>
+                                <itHttpPort>${itHttpPort}</itHttpPort>
+                                <itHttpsPort>${itHttpsPort}</itHttpsPort>
+                                <itHttpPort2>${itHttpPort2}</itHttpPort2>
+                                <itHttpsPort2>${itHttpsPort2}</itHttpsPort2>
                             </properties>
+                            <environmentVariables>
+                                <default_http_port>${itHttpPort}</default_http_port>
+                                <default_https_port>${itHttpsPort}</default_https_port>
+                                <!-- Inherited by every mvn the ITs spawn (Maven 3.9+), so they resolve the same ports -->
+                                <MAVEN_ARGS>-DitHttpPort=${itHttpPort} -DitHttpsPort=${itHttpsPort} -DitHttpPort2=${itHttpPort2} -DitHttpsPort2=${itHttpsPort2}</MAVEN_ARGS>
+                            </environmentVariables>
                             <profiles>
                                 <profile>offline-its</profile>
                             </profiles>
@@ -194,7 +214,17 @@
                                 <runtimeArtifactId>${runtimeArtifactId}</runtimeArtifactId>
                                 <runtimeKernelId>${runtimeKernelId}</runtimeKernelId>
                                 <runtimeVersion>${runtimeVersion}</runtimeVersion>
+                                <itHttpPort>${itHttpPort}</itHttpPort>
+                                <itHttpsPort>${itHttpsPort}</itHttpsPort>
+                                <itHttpPort2>${itHttpPort2}</itHttpPort2>
+                                <itHttpsPort2>${itHttpsPort2}</itHttpsPort2>
                             </properties>
+                            <environmentVariables>
+                                <default_http_port>${itHttpPort}</default_http_port>
+                                <default_https_port>${itHttpsPort}</default_https_port>
+                                <!-- Inherited by every mvn the ITs spawn (Maven 3.9+), so they resolve the same ports -->
+                                <MAVEN_ARGS>-DitHttpPort=${itHttpPort} -DitHttpsPort=${itHttpsPort} -DitHttpPort2=${itHttpPort2} -DitHttpsPort2=${itHttpsPort2}</MAVEN_ARGS>
+                            </environmentVariables>
                             <profiles>
                                 <profile>online-its</profile>
                             </profiles>

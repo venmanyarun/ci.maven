@@ -190,6 +190,7 @@
                     <!-- configure-arquillian -->
                     <arquillianProperties>
                         <verifyApps>${verify.apps}</verifyApps>
+                        <serverStopTimeout>120</serverStopTimeout>
                     </arquillianProperties>
                     <skipIfArquillianXmlExists>${skip.arquillian.xml}</skipIfArquillianXmlExists>
                     <!-- end configure-arquillian -->

@@ -20,6 +20,37 @@ if (basedir.getName().contains("verify-user-feature-it")) {
     System.out.println("Running post-build script: "+ postScript);
     source(postScript);
 }
+// Stop any leftover Liberty servers in test project directory before cleaning
+try {
+    boolean isWindows = System.getProperty("os.name").toLowerCase().contains("win");
+    void stopServersInDir(File dir, boolean win) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (int i = 0; i < files.length; i++) {
+            File f = files[i];
+            if (f.isDirectory()) {
+                if (f.getName().equals("bin")) {
+                    File script = win ? new File(f, "server.bat") : new File(f, "server");
+                    if (script.exists()) {
+                        try {
+                            String stopCmd = win ? ("cmd /c \"" + script.getAbsolutePath() + "\" stop --all") : (script.getAbsolutePath() + " stop --all");
+                            Process pStop = Runtime.getRuntime().exec(stopCmd);
+                            pStop.waitFor();
+                        } catch (Exception ex) {
+                            // ignore
+                        }
+                    }
+                } else if (!f.getName().equals(".git") && !f.getName().equals("src")) {
+                    stopServersInDir(f, win);
+                }
+            }
+        }
+    }
+    stopServersInDir(basedir, isWindows);
+} catch (Exception e) {
+    System.out.println("Warning: failed to stop servers in " + basedir + ": " + e.getMessage());
+}
+
 //Runs clean in the test project directory
 try {
     boolean isWindows = System.getProperty("os.name").toLowerCase().contains("win");

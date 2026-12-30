@@ -40,13 +40,18 @@ def artifactoryArgs() {
         : '-s "%LT_ARTIFACTORY_SETTINGS_FILE%"'
 }
 
+// Runs a shell command suited to the agent OS.
+def exec(String unixCmd, String windowsCmd = null) {
+    if (isUnix()) {
+        sh unixCmd
+    } else {
+        bat(windowsCmd ?: unixCmd)
+    }
+}
+
 // Runs Maven (from the managed Maven tool on PATH) with a shell suited to the agent OS.
 def mvn(String args) {
-    if (isUnix()) {
-        sh "mvn ${args}"
-    } else {
-        bat "mvn ${args}"
-    }
+    exec("mvn ${args}")
 }
 
 // Runs Maven through the wrapper with a shell suited to the agent OS.
@@ -56,6 +61,33 @@ def mvnw(String args) {
     } else {
         bat ".\\mvnw.cmd ${args}"
     }
+}
+
+// Runs the body within the configured JDK and build environment.
+def withBuildEnv(Map options = [:], Closure body) {
+    def envVars = [
+        "JAVA_HOME=${env.JAVA_HOME}",
+        "PATH+JDK=${env.JAVA_BIN}"
+    ]
+    if (options.mavenHome) {
+        envVars << "PATH+MAVEN=${options.mavenHome}/bin".toString()
+    }
+    if (options.wrapperHome) {
+        envVars << "MAVEN_USER_HOME=${options.wrapperHome}".toString()
+    }
+    if (options.mavenArgs) {
+        envVars << "MAVEN_ARGS=${options.mavenArgs}".toString()
+    }
+    if (options.extraEnv) {
+        envVars.addAll(options.extraEnv)
+    }
+    withEnv(envVars) {
+        body()
+    }
+}
+
+def withBuildEnv(Closure body) {
+    withBuildEnv([:], body)
 }
 
 return this

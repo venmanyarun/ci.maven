@@ -7,3 +7,14 @@ ciAnt:
   branch: main
 
 runtimeVersion: 26.0.0.6
+
+mavenTool: 'Maven 3.9.6'
+
+supportedJdks:
+  - '8'
+  - '11'
+  - '25'
+
+timeouts:
+  windowsMinutes: 360
+  linuxMinutes: 240

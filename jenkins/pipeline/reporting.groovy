@@ -14,11 +14,7 @@ def finish(Object common, String statusContext, String finalStatus) {
             def reports = findFiles(glob: '**/surefire-reports/TEST-*.xml,**/failsafe-reports/TEST-*.xml')
             for (report in reports) {
                 if (report.length == 0) {
-                    if (isUnix()) {
-                        sh "rm -f '${report.path}'"
-                    } else {
-                        bat "del /q \"${report.path.replace('/', '\\')}\""
-                    }
+                    common.exec("rm -f '${report.path}'", "del /q \"${report.path.replace('/', '\\')}\"")
                 }
             }
 

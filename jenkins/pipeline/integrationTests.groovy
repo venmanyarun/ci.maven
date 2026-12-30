@@ -72,22 +72,21 @@ def runGroups(Object common, Map config, List groups, String wrapperHome) {
     // process holding a lock file fails the open with "Could not open file channel";
     // wait up to 20 s, and leave lock files in place so one process never deletes a
     // file another is about to open.
-    def jdkEnv = [
-        "JAVA_HOME=${env.JAVA_HOME}",
-        "PATH+JDK=${env.JAVA_BIN}",
-        "MAVEN_USER_HOME=${wrapperHome}",
-        'MAVEN_ARGS=-Daether.syncContext.named.factory=file-lock ' +
-            '-Daether.syncContext.named.nameMapper=file-gav ' +
-            '-Daether.named.file-lock.attempts=100 ' +
-            '-Daether.named.file-lock.sleepMillis=200 ' +
-            '-Daether.named.file-lock.deleteLockFiles=false'
-    ]
+    def mavenArgs = '-Daether.syncContext.named.factory=file-lock ' +
+        '-Daether.syncContext.named.nameMapper=file-gav ' +
+        '-Daether.named.file-lock.attempts=100 ' +
+        '-Daether.named.file-lock.sleepMillis=200 ' +
+        '-Daether.named.file-lock.deleteLockFiles=false'
+
+    def runWithJdkEnv = { Closure body ->
+        common.withBuildEnv(wrapperHome: wrapperHome, mavenArgs: mavenArgs, body)
+    }
     def args = commonArgs(common, config, env.RUNTIME_VERSION)
 
     // Build and install the plugin and its unit tests once, without the ITs. This also
     // unpacks the Maven wrapper into wrapperHome, so the groups below do not race on it.
     stage('Build Plugin') {
-        withEnv(jdkEnv) {
+        runWithJdkEnv {
             common.mvnw("-V install ${args} -Dinvoker.skip=true")
         }
     }
@@ -95,7 +94,7 @@ def runGroups(Object common, Map config, List groups, String wrapperHome) {
     // The setup IT installs shared artifacts into ~/.m2 and downloads the Liberty runtime.
     // Run it once here; the it-<platform>-<n> profiles do not run it again.
     stage('Setup IT') {
-        withEnv(jdkEnv) {
+        runWithJdkEnv {
             common.mvnw("-V invoker:run -pl liberty-maven-plugin ${args} " +
                 '-Dinvoker.test=setup -Dit.group=-setup')
         }
@@ -123,7 +122,7 @@ def runGroups(Object common, Map config, List groups, String wrapperHome) {
                 try {
                     stage("ITs ${group.profile}") {
                         timeout(time: 180, unit: 'MINUTES') {
-                            withEnv(jdkEnv) {
+                            runWithJdkEnv {
                                 common.mvnw(groupArgs)
                             }
                         }
@@ -171,19 +170,10 @@ def runSerial(Object common, Map config, String wrapperHome) {
 
     stage('Full Verification Tests') {
 
-        withEnv([
-            "JAVA_HOME=${env.JAVA_HOME}",
-            "PATH+JDK=${env.JAVA_BIN}",
-            "MAVEN_USER_HOME=${wrapperHome}"
-        ]) {
+        common.withBuildEnv(wrapperHome: wrapperHome) {
 
             def cmd = commonArgs(common, config, env.RUNTIME_VERSION)
-
-            if (isUnix()) {
-                sh "./mvnw -V verify ${cmd}"
-            } else {
-                bat ".\\mvnw.cmd -V verify ${cmd}"
-            }
+            common.mvnw("-V verify ${cmd}")
         }
     }
 }

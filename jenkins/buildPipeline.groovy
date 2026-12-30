@@ -20,8 +20,12 @@ def run(Map config) {
 
     // Windows gets a longer limit: setup takes about 15 minutes and the slowest IT group has taken up to
     // 150 minutes (jenkins/INTEGRATION_TESTS.md).
+    def timeoutMinutes = config.platform == 'windows'
+        ? (cfg.timeouts?.windowsMinutes ?: 360)
+        : (cfg.timeouts?.linuxMinutes ?: 240)
+
     timeout(
-        time: config.platform == 'windows' ? 360 : 240,
+        time: timeoutMinutes,
         unit: 'MINUTES'
     ) {
         // The integration tests run as groups (see jenkins/INTEGRATION_TESTS.md) on Windows;
@@ -97,21 +101,13 @@ def run(Map config) {
 
             stage('Configure Toolchains') {
 
-                toolchains.configure(config)
+                toolchains.configure(config, cfg.supportedJdks ?: ['8', '11', '25'])
             }
 
             stage('Verify Java') {
 
-                withEnv([
-                    "JAVA_HOME=${env.JAVA_HOME}",
-                    "PATH+JDK=${env.JAVA_BIN}"
-                ]) {
-
-                    if (isUnix()) {
-                        sh 'java -version'
-                    } else {
-                        bat 'java -version'
-                    }
+                common.withBuildEnv {
+                    common.exec('java -version')
                 }
             }
 
@@ -119,7 +115,7 @@ def run(Map config) {
 
             stage('Configure Maven') {
 
-                mavenHome = tool(type: 'maven', name: 'Maven 3.9.6')
+                mavenHome = tool(type: 'maven', name: cfg.mavenTool ?: 'Maven 3.9.6')
             }
 
             common.withArtifactory {
@@ -128,11 +124,7 @@ def run(Map config) {
 
                     stage("Install ${project}") {
 
-                        withEnv([
-                            "JAVA_HOME=${env.JAVA_HOME}",
-                            "PATH+JDK=${env.JAVA_BIN}",
-                            "PATH+MAVEN=${mavenHome}/bin"
-                        ]) {
+                        common.withBuildEnv(mavenHome: mavenHome) {
 
                             common.mvn(
                                 "-V clean install -f ${project} ${common.artifactoryArgs()} " +

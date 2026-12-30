@@ -86,8 +86,4 @@ def withBuildEnv(Map options = [:], Closure body) {
     }
 }
 
-def withBuildEnv(Closure body) {
-    withBuildEnv([:], body)
-}
-
 return this
